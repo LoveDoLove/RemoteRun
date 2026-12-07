@@ -106,8 +106,8 @@ internal static class Program
 
     /// <summary>
     /// Re-launches this executable with the "runas" ShellExecute verb so that
-    /// Windows shows a UAC elevation prompt.  Waits for the elevated process to
-    /// finish and returns its exit code.
+    /// Windows shows a UAC elevation prompt. Exits immediately so the parent
+    /// non-admin terminal window closes once elevated execution begins.
     /// </summary>
     private static int Elevate(string[] args)
     {
@@ -135,9 +135,8 @@ internal static class Program
         try
         {
             using Process? proc = Process.Start(psi);
-            if (proc == null) return 0;
-            proc.WaitForExit();
-            return proc.ExitCode;
+            // Exit immediately without waiting, closing the original non-admin window.
+            return 0;
         }
         catch (System.ComponentModel.Win32Exception)
         {
