@@ -1,7 +1,7 @@
 # RemoteRun Technical Whitepaper
 
 **Executive Summary & Architecture Specification**  
-*Version 1.0.8 | December 2026*
+*Version 1.0.9 | December 2026*
 
 ---
 
