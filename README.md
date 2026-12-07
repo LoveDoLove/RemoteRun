@@ -1,5 +1,3 @@
-<!-- Improved compatibility of back to top link: See: https://github.com/othneildrew/Best-README-Template/pull/73 -->
-
 <a id="readme-top"></a>
 
 [![Contributors][contributors-shield]][contributors-url]
@@ -7,22 +5,25 @@
 [![Stargazers][stars-shield]][stars-url]
 [![Issues][issues-shield]][issues-url]
 [![Apache-2.0 License][license-shield]][license-url]
+[![.NET 8][dotnet-shield]][dotnet-url]
 
 <br />
 <div align="center">
   <a href="https://github.com/LoveDoLove/RemoteRun">
-    <img src="images/logo.png" alt="Windows" width="80" height="80">
+    <img src="images/logo.png" alt="RemoteRun Logo" width="80" height="80">
   </a>
 
-<h3 align="center">RemoteRun</h3>
+  <h3 align="center">RemoteRun</h3>
 
   <p align="center">
-    Lightweight .NET 8 Windows utility to run programs as <b>NT AUTHORITY\\SYSTEM</b> locally or remotely.
+    A lightning-fast, dependency-free .NET 8 Windows utility to execute programs and scripts as <b>NT AUTHORITY\SYSTEM</b> locally or remotely.
     <br />
-    <a href="https://github.com/LoveDoLove/RemoteRun/tree/main/RemoteRun"><strong>Explore the docs »</strong></a>
+    <a href="docs/WHITEPAPER.md"><strong>Explore the Whitepaper »</strong></a>
     <br />
     <br />
-    <a href="https://github.com/LoveDoLove/RemoteRun">View Project</a>
+    <a href="README.md">English</a>
+    &middot;
+    <a href="README_ZH.md">简体中文</a>
     &middot;
     <a href="https://github.com/LoveDoLove/RemoteRun/issues/new?labels=bug">Report Bug</a>
     &middot;
@@ -30,169 +31,154 @@
   </p>
 </div>
 
-<details>
-  <summary>Table of Contents</summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About The Project</a>
-      <ul>
-        <li><a href="#built-with">Built With</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License</a></li>
-    <li><a href="#contact">Contact</a></li>
-    <li><a href="#acknowledgments">Acknowledgments</a></li>
-  </ol>
-</details>
+---
 
-## About The Project
+## 📖 Table of Contents
 
-`RemoteRun` is a Windows command-line tool that executes processes as `NT AUTHORITY\SYSTEM`:
+- [About The Project](#about-the-project)
+- [Core Features & Advantages](#core-features--advantages)
+- [How It Works](#how-it-works)
+- [Getting Started](#getting-started)
+- [Usage & Examples](#usage--examples)
+- [Documentation & Whitepaper](#documentation--whitepaper)
+- [Security & Architecture](#security--architecture)
+- [Contributing](#contributing)
+- [License](#license)
 
-- **Locally:** uses SYSTEM token duplication (`CreateProcessWithTokenW`) as the fast path.
-- **Remotely:** copies the executable over `\\computer\admin$`, installs a temporary service, runs the command, captures output, and cleans up.
+---
 
-It is designed as a lightweight, dependency-free utility in .NET 8 and follows a dual-mode architecture where the same executable acts as both CLI client and service worker (`--service`).
+## 🚀 About The Project
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+**RemoteRun** is a high-performance Windows command-line utility written in modern **C# (.NET 8)**. It bridges the gap between administrator privileges and SYSTEM-level execution (`NT AUTHORITY\SYSTEM`), allowing developers, system administrators, and security professionals to run programs locally or across remote network shares with maximum speed and zero external dependencies.
 
-### Built With
+Similar in spirit to classic administrative tools like PsExec and AdvancedRun, RemoteRun is rebuilt from the ground up for the modern Windows ecosystem, offering a clean, dependency-free self-contained executable, automatic UAC elevation, and robust output capturing.
 
-- [![.NET 8][dotnet-shield]][dotnet-url]
-- [![C#][csharp-shield]][csharp-url]
-- [![Windows][windows-shield]][windows-url]
-- [![Inno Setup][inno-shield]][inno-url]
+---
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+## ✨ Core Features & Advantages
 
-## Getting Started
+- ⚡ **Lightning-Fast Local Execution**: Uses token duplication (`CreateProcessWithTokenW` + `SeDebugPrivilege`) from an existing SYSTEM process (like `winlogon.exe`) as a fast path. **No service installation is required for local execution.**
+- 🌐 **Seamless Remote Execution**: Copies itself to `\\machine\admin$`, installs a temporary Windows service via SCM, executes the command, captures outputs, and guarantees complete cleanup in `finally` blocks.
+- 🐚 **Dual Interactive & Captured Modes**: 
+  - Running without arguments or from a terminal opens an interactive SYSTEM shell (`cmd.exe`).
+  - Piping/redirection automatically switches to captured mode (`stdout`, `stderr`, and `stdin` piping).
+- 🛡️ **Zero External Dependencies**: Pure .NET 8 base class library and Win32 P/Invoke APIs. No external DLLs or runtimes required when published as a self-contained executable.
+- 🔒 **Secure & Clean**: Automatic UAC auto-elevation if not running as Administrator. Automatic cleanup of temporary files and remote services on completion.
 
-Follow these steps to build and run the project locally.
+---
+
+## ⚙️ How It Works
+
+### 1. Local Execution (Fast Path)
+1. Enables `SeDebugPrivilege` on the calling process.
+2. Locates an existing process running as `NT AUTHORITY\SYSTEM` (e.g., `winlogon.exe`).
+3. Opens and duplicates its primary token (`DuplicateTokenEx`).
+4. Spawns the target program under that token (`CreateProcessWithTokenW`), bypassing service overhead entirely.
+
+### 2. Remote Execution (Service Path)
+1. Copies `RemoteRun.exe` to the remote machine's ADMIN$ share (`\\computer\admin$`).
+2. Installs a temporary Windows service (`RemoteRunSvc_<guid>`) via the remote Service Control Manager.
+3. The service worker reads execution config (`config.ini`), runs the command, and writes output files (`output.txt`, `stderr.txt`, `exitcode.txt`).
+4. The caller reads the output, prints it, and triggers complete cleanup (stopping/deleting the remote service and temporary files).
+
+---
+
+## 🛠️ Getting Started
 
 ### Prerequisites
+- Windows Vista / Server 2008 or later.
+- .NET 8.0 SDK (for building from source) or pre-compiled binary.
+- Administrator privileges (UAC prompt is triggered automatically if needed).
 
-- Windows machine
-- [.NET SDK 8.0+](https://dotnet.microsoft.com/en-us/download)
-- Administrator privileges (required at runtime; UAC elevation is automatic)
-- Optional: [Inno Setup](https://jrsoftware.org/isinfo.php) for building installer binaries
+### Installation & Building
 
-### Installation
+```bat
+:: 1. Clone repository
+git clone https://github.com/LoveDoLove/RemoteRun.git
+cd RemoteRun
 
-1. Clone the repository
-   ```sh
-   git clone https://github.com/LoveDoLove/RemoteRun.git
-   ```
-2. Build the project
-   ```sh
-   dotnet build RemoteRun/RemoteRun.csproj -c Release
-   ```
-3. (Optional) Publish self-contained binaries
-   ```sh
-   dotnet publish RemoteRun/RemoteRun.csproj -c Release -r win-x64 --self-contained true -o ./publish/windows-latest-x64/RemoteRun
-   dotnet publish RemoteRun/RemoteRun.csproj -c Release -r win-x86 --self-contained true -o ./publish/windows-latest-x86/RemoteRun
-   ```
-4. (Optional) Build installer packages
-   ```sh
-   ISCC.exe /DMyAppArch=x64 setup.iss
-   ISCC.exe /DMyAppArch=x86 setup.iss
-   ```
+:: 2. Build Release configuration
+dotnet build RemoteRun/RemoteRun.csproj -c Release
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+:: 3. Publish as a self-contained single-file executable
+dotnet publish RemoteRun/RemoteRun.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./publish/windows-latest-x64/RemoteRun
+```
 
-## Usage
+---
+
+## 💡 Usage & Examples
 
 ```text
-RemoteRun.exe [options] program [arguments]
+RemoteRun.exe [options] [program [arguments]]
 RemoteRun.exe [options] \\computer program [arguments]
 ```
 
-Options:
+### Command Options
+- `-w <directory>`: Working directory for the launched process.
+- `-d`: Don't wait for the process to finish (fire-and-forget).
+- `-t <seconds>`: Timeout in seconds (default: `60`; `0` = unlimited).
+- `-h`, `--help`, `/?`: Show help information.
 
-- `-w <directory>`: Working directory for launched process
-- `-d`: Don't wait for process completion
-- `-t <seconds>`: Timeout in seconds (default: `60`, `0` = unlimited)
-- `-h`, `--help`, `/?`: Show help
-
-Examples:
+### Examples
 
 ```bat
+:: Open an interactive SYSTEM command prompt (default, no args required)
 RemoteRun.exe
-RemoteRun.exe cmd.exe
+
+:: Run a command as SYSTEM and capture output
 RemoteRun.exe cmd.exe "/c whoami /all"
+
+:: Run with a custom working directory
 RemoteRun.exe -w "C:\Windows\System32" cmd.exe "/c dir"
+
+:: Execute ipconfig on a remote machine as SYSTEM
 RemoteRun.exe \\192.168.1.100 cmd.exe "/c ipconfig /all"
+
+:: Execute PowerShell script on a remote server with a 120-second timeout
 RemoteRun.exe \\MYSERVER -t 120 powershell.exe "-Command Get-Process"
 ```
 
-Additional notes:
+---
 
-- Running with **no arguments** opens an interactive `cmd.exe` as SYSTEM.
-- If not elevated, the tool relaunches with UAC (`runas`) automatically.
-- Interactive vs captured-output mode is selected automatically based on console redirection.
+## 📚 Documentation & Whitepaper
 
-See the [module README](./RemoteRun/README.md) for deeper technical behavior.
+Explore our detailed documentation and bilingual whitepaper in the `docs/` directory:
+- [English Whitepaper](./docs/WHITEPAPER.md)
+- [简体中文白皮书](./docs/WHITEPAPER_ZH.md)
+- [Architecture Design](./docs/architecture.md)
+- [Security Model](./docs/security.md)
+- [Optimization Decision Log](./docs/decisions-optimization.md)
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+---
 
-See the [open issues](https://github.com/LoveDoLove/RemoteRun/issues) for a full list of proposed features (and known issues).
+## 🤝 Contributing
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Contributions, issues, and feature requests are welcome! Feel free to check the [issues page](https://github.com/LoveDoLove/RemoteRun/issues).
 
-## Contributing
-
-Contributions are welcome and appreciated.
-
-1. Fork the Project
+1. Fork the Project (`https://github.com/LoveDoLove/RemoteRun/fork`)
 2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
 3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
 4. Push to the Branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+---
 
-### Top contributors:
-
-<a href="https://github.com/LoveDoLove/RemoteRun/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=LoveDoLove/RemoteRun" alt="contrib.rocks image" />
-</a>
-
-## License
+## 📜 License
 
 Distributed under the Apache License 2.0. See `LICENSE` for more information.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+---
 
-## Contact
+## 📬 Contact
 
-LoveDoLove
-
-- GitHub: [LoveDoLove](https://github.com/LoveDoLove)
-- Discord: https://discord.com/invite/FyYEmtRCRE
-- Telegram Channel: https://t.me/lovedoloveofficialchannel
-
-Project Link: [https://github.com/LoveDoLove/RemoteRun](https://github.com/LoveDoLove/RemoteRun)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Acknowledgments
-
-- [Microsoft .NET](https://dotnet.microsoft.com/)
-- [Windows API documentation](https://learn.microsoft.com/windows/win32/api/)
-- [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
+- **Author**: LoveDoLove
+- **GitHub**: [LoveDoLove](https://github.com/LoveDoLove)
+- **Discord**: [Join Discord](https://discord.com/invite/FyYEmtRCRE)
+- **Telegram Channel**: [Join Telegram](https://t.me/lovedoloveofficialchannel)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 <!-- MARKDOWN LINKS & IMAGES -->
-
 [contributors-shield]: https://img.shields.io/github/contributors/LoveDoLove/RemoteRun.svg?style=for-the-badge
 [contributors-url]: https://github.com/LoveDoLove/RemoteRun/graphs/contributors
 [forks-shield]: https://img.shields.io/github/forks/LoveDoLove/RemoteRun.svg?style=for-the-badge
@@ -203,11 +189,11 @@ Project Link: [https://github.com/LoveDoLove/RemoteRun](https://github.com/LoveD
 [issues-url]: https://github.com/LoveDoLove/RemoteRun/issues
 [license-shield]: https://img.shields.io/github/license/LoveDoLove/RemoteRun.svg?style=for-the-badge
 [license-url]: https://github.com/LoveDoLove/RemoteRun/blob/main/LICENSE
-[dotnet-shield]: https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white
+[dotnet-shield]: https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=.net&logoColor=white
 [dotnet-url]: https://dotnet.microsoft.com/
-[csharp-shield]: https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white
-[csharp-url]: https://learn.microsoft.com/dotnet/csharp/
-[windows-shield]: https://img.shields.io/badge/Windows-API-0078D6?style=for-the-badge&logo=windows&logoColor=white
-[windows-url]: https://learn.microsoft.com/windows/win32/
-[inno-shield]: https://img.shields.io/badge/Inno_Setup-Installer-2F6DB5?style=for-the-badge
+[csharp-shield]: https://img.shields.io/badge/C%23-12.0-239120?style=for-the-badge&logo=csharp&logoColor=white
+[csharp-url]: https://docs.microsoft.com/dotnet/csharp/
+[windows-shield]: https://img.shields.io/badge/Windows-10%2F11%2FServer-0078D6?style=for-the-badge&logo=windows&logoColor=white
+[windows-url]: https://www.microsoft.com/windows
+[inno-shield]: https://img.shields.io/badge/Inno%20Setup-Installer-2A6CB2?style=for-the-badge
 [inno-url]: https://jrsoftware.org/isinfo.php
