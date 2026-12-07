@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -35,7 +36,9 @@ internal static class ServiceRunner
     /// <summary>Run a command locally as SYSTEM using a temporary service.</summary>
     public static int RunLocal(Options options)
     {
-        string exePath  = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        string exePath  = Environment.ProcessPath
+            ?? Process.GetCurrentProcess().MainModule?.FileName
+            ?? System.AppContext.BaseDirectory;
         string guid     = Guid.NewGuid().ToString("N");
         string svcName  = $"{ServiceBaseName}_{guid}";
         string workDir  = Path.Combine(Path.GetTempPath(), $"RemoteRun_{guid}");
@@ -80,7 +83,9 @@ internal static class ServiceRunner
         string localWorkDir = $@"%SystemRoot%\RemoteRun_{guid}";
 
         // 1. Copy this executable to the admin share.
-        string localExe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        string localExe = Environment.ProcessPath
+            ?? Process.GetCurrentProcess().MainModule?.FileName
+            ?? System.AppContext.BaseDirectory;
         Console.Error.WriteLine($"[*] Copying {RemoteExeName} to {adminShare}...");
         File.Copy(localExe, remoteExe, overwrite: true);
 
