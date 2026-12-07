@@ -199,6 +199,8 @@ internal static class TokenRunner
         IntPtr hOutWrite = IntPtr.Zero;
         IntPtr hErrRead  = IntPtr.Zero;
         IntPtr hErrWrite = IntPtr.Zero;
+        IntPtr hInput    = IntPtr.Zero;
+        string? inputPath = null;
 
         var si = new NativeApi.STARTUPINFO
         {
@@ -215,6 +217,30 @@ internal static class TokenRunner
         }
         else
         {
+            // If stdin is redirected, copy to a temp file and feed as hStdInput.
+            if (Console.IsInputRedirected)
+            {
+                try
+                {
+                    inputPath = Path.Combine(Path.GetTempPath(), $"RemoteRun_in_{Guid.NewGuid():N}.tmp");
+                    using (var stdinStream = Console.OpenStandardInput())
+                    using (var fs = File.Create(inputPath))
+                    {
+                        stdinStream.CopyTo(fs);
+                    }
+
+                    hInput = NativeApi.CreateFile(
+                        inputPath,
+                        NativeApi.GENERIC_READ,
+                        NativeApi.FILE_SHARE_READ,
+                        IntPtr.Zero,
+                        NativeApi.OPEN_EXISTING,
+                        NativeApi.FILE_ATTRIBUTE_NORMAL,
+                        IntPtr.Zero);
+                }
+                catch { /* best effort */ }
+            }
+
             // Non-interactive: capture stdout and stderr via anonymous pipes.
             var sa = new NativeApi.SECURITY_ATTRIBUTES
             {
@@ -238,7 +264,7 @@ internal static class TokenRunner
 
             si.dwFlags     = NativeApi.STARTF_USESTDHANDLES | NativeApi.STARTF_USESHOWWINDOW;
             si.wShowWindow = NativeApi.SW_HIDE;
-            si.hStdInput   = IntPtr.Zero;
+            si.hStdInput   = hInput != IntPtr.Zero && hInput != (IntPtr)(-1) ? hInput : IntPtr.Zero;
             si.hStdOutput  = hOutWrite;
             si.hStdError   = hErrWrite;
             creationFlags |= NativeApi.CREATE_NO_WINDOW;
@@ -255,9 +281,14 @@ internal static class TokenRunner
             ref si,
             out NativeApi.PROCESS_INFORMATION pi);
 
-        // Close write ends in the parent so ReadFile sees EOF when child exits.
+        // Close write ends and input file handle in parent.
         if (hOutWrite != IntPtr.Zero) NativeApi.CloseHandle(hOutWrite);
         if (hErrWrite != IntPtr.Zero) NativeApi.CloseHandle(hErrWrite);
+        if (hInput != IntPtr.Zero && hInput != (IntPtr)(-1)) NativeApi.CloseHandle(hInput);
+        if (inputPath != null)
+        {
+            try { File.Delete(inputPath); } catch { }
+        }
 
         if (!ok)
         {

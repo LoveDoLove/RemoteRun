@@ -146,6 +146,21 @@ internal static class ServiceWorker
         if (string.IsNullOrWhiteSpace(cmdLine))
             return;
 
+        // Check for input.txt for stdin redirection
+        IntPtr hInput = IntPtr.Zero;
+        string inputPath = Path.Combine(s_workDir!, "input.txt");
+        if (File.Exists(inputPath))
+        {
+            hInput = NativeApi.CreateFile(
+                inputPath,
+                NativeApi.GENERIC_READ,
+                NativeApi.FILE_SHARE_READ,
+                IntPtr.Zero,
+                NativeApi.OPEN_EXISTING,
+                NativeApi.FILE_ATTRIBUTE_NORMAL,
+                IntPtr.Zero);
+        }
+
         // Create inheritable pipes for stdout/stderr.
         var sa = new NativeApi.SECURITY_ATTRIBUTES
         {
@@ -165,7 +180,7 @@ internal static class ServiceWorker
             cb          = Marshal.SizeOf<NativeApi.STARTUPINFO>(),
             dwFlags     = NativeApi.STARTF_USESTDHANDLES | NativeApi.STARTF_USESHOWWINDOW,
             wShowWindow = NativeApi.SW_HIDE,
-            hStdInput   = IntPtr.Zero,
+            hStdInput   = hInput != IntPtr.Zero && hInput != (IntPtr)(-1) ? hInput : IntPtr.Zero,
             hStdOutput  = hOutWrite,
             hStdError   = hErrWrite,
         };
@@ -180,15 +195,16 @@ internal static class ServiceWorker
             ref si,
             out NativeApi.PROCESS_INFORMATION pi);
 
-        // Close write ends in this process so ReadFile returns EOF after child exits.
-        NativeApi.CloseHandle(hOutWrite);
-        NativeApi.CloseHandle(hErrWrite);
+        // Close write ends and input handle in this process.
+        if (hOutWrite != IntPtr.Zero) NativeApi.CloseHandle(hOutWrite);
+        if (hErrWrite != IntPtr.Zero) NativeApi.CloseHandle(hErrWrite);
+        if (hInput != IntPtr.Zero && hInput != (IntPtr)(-1)) NativeApi.CloseHandle(hInput);
 
         if (!created)
         {
-            NativeApi.CloseHandle(hOutRead);
-            NativeApi.CloseHandle(hErrRead);
-            WriteOutput($"[Error] CreateProcess failed: Win32 error {Marshal.GetLastWin32Error()}\r\n");
+            if (hOutRead != IntPtr.Zero) NativeApi.CloseHandle(hOutRead);
+            if (hErrRead != IntPtr.Zero) NativeApi.CloseHandle(hErrRead);
+            WriteOutputs($"[Error] CreateProcess failed: Win32 error {Marshal.GetLastWin32Error()}\r\n", string.Empty);
             WriteExitCode(-1);
             return;
         }
@@ -213,15 +229,7 @@ internal static class ServiceWorker
         tOut.Join();
         tErr.Join();
 
-        // Merge stdout and stderr into a single output file.
-        var combined = new StringBuilder();
-        combined.Append(sbOut);
-        if (sbErr.Length > 0)
-        {
-            if (combined.Length > 0) combined.AppendLine();
-            combined.Append(sbErr);
-        }
-        WriteOutput(combined.ToString());
+        WriteOutputs(sbOut.ToString(), sbErr.ToString());
         WriteExitCode((int)exitCode);
     }
 
@@ -237,10 +245,15 @@ internal static class ServiceWorker
         NativeApi.CloseHandle(hRead);
     }
 
-    private static void WriteOutput(string text)
+    private static void WriteOutputs(string stdoutText, string stderrText)
     {
         if (s_workDir == null) return;
-        try { File.WriteAllText(Path.Combine(s_workDir, "output.txt"), text, Encoding.UTF8); }
+        try
+        {
+            File.WriteAllText(Path.Combine(s_workDir, "stdout.txt"), stdoutText, Encoding.UTF8);
+            if (!string.IsNullOrEmpty(stderrText))
+                File.WriteAllText(Path.Combine(s_workDir, "stderr.txt"), stderrText, Encoding.UTF8);
+        }
         catch { /* best effort */ }
     }
 

@@ -52,6 +52,15 @@ internal static class NativeApi
     public const uint STARTF_USESHOWWINDOW      = 0x00000001;
     public const short SW_HIDE                  = 0;
 
+    // ── File access rights & disposition ──────────────────────────────────
+    public const uint GENERIC_READ              = 0x80000000;
+    public const uint GENERIC_WRITE             = 0x40000000;
+    public const uint FILE_SHARE_READ           = 0x00000001;
+    public const uint FILE_SHARE_WRITE          = 0x00000002;
+    public const uint OPEN_EXISTING             = 3;
+    public const uint CREATE_ALWAYS             = 2;
+    public const uint FILE_ATTRIBUTE_NORMAL     = 0x80;
+
     // ── Handle flags ──────────────────────────────────────────────────────
     public const uint HANDLE_FLAG_INHERIT       = 0x00000001;
 
@@ -302,7 +311,17 @@ internal static class NativeApi
     public static extern bool LookupPrivilegeValue(
         string? lpSystemName, string lpName, out LUID lpLuid);
 
-    // Pipes
+    // Pipes & Files
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern IntPtr CreateFile(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        IntPtr lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        IntPtr hTemplateFile);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool CreatePipe(
         out IntPtr hReadPipe, out IntPtr hWritePipe,

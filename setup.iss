@@ -1,4 +1,4 @@
-; Inno Setup Script for RemoteRun v1.0.7
+; Inno Setup Script for RemoteRun v1.0.8
 ; Run programs as NT AUTHORITY\SYSTEM locally or on remote machines.
 ;
 ; Build RemoteRun first (for each architecture):
@@ -14,7 +14,7 @@
 #endif
 
 #define MyAppName      "RemoteRun"
-#define MyAppVersion   "1.0.7"
+#define MyAppVersion   "1.0.8"
 #define MyAppPublisher "LoveDoLove"
 #define MyAppURL       "https://github.com/LoveDoLove/AdvancedRun-Rework"
 #define MyAppExeName   "RemoteRun.exe"

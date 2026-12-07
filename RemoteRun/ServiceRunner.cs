@@ -151,10 +151,14 @@ internal static class ServiceRunner
                         : uint.MaxValue;
                     WaitForState(hSvc, NativeApi.SERVICE_STOPPED, timeoutMs: waitMs);
 
-                    // Print captured output.
-                    string outputFile = Path.Combine(workDir, "output.txt");
-                    if (File.Exists(outputFile))
-                        Console.Write(File.ReadAllText(outputFile, Encoding.UTF8));
+                    // Print captured stdout and stderr separately.
+                    string stdoutFile = Path.Combine(workDir, "stdout.txt");
+                    if (File.Exists(stdoutFile))
+                        Console.Out.Write(File.ReadAllText(stdoutFile, Encoding.UTF8));
+
+                    string stderrFile = Path.Combine(workDir, "stderr.txt");
+                    if (File.Exists(stderrFile))
+                        Console.Error.Write(File.ReadAllText(stderrFile, Encoding.UTF8));
                 }
             }
             finally
@@ -209,6 +213,20 @@ internal static class ServiceRunner
         sb.AppendLine($"CMDLINE={cmdLine}");
         sb.AppendLine($"WORKDIR={options.WorkingDirectory ?? string.Empty}");
         File.WriteAllText(Path.Combine(dir, "config.ini"), sb.ToString(), Encoding.UTF8);
+
+        if (Console.IsInputRedirected)
+        {
+            try
+            {
+                string inputPath = Path.Combine(dir, "input.txt");
+                using (var stdinStream = Console.OpenStandardInput())
+                using (var fs = File.Create(inputPath))
+                {
+                    stdinStream.CopyTo(fs);
+                }
+            }
+            catch { /* best effort */ }
+        }
     }
 
     /// <summary>Read the exit code written by the service worker (defaults to -1).</summary>
